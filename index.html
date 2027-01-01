@@ -200,21 +200,22 @@ function verifyRunner(){
   document.getElementById("backendForm").submit();
 }
 
-window.addEventListener("message",function(event){
-  const frame = document.getElementById("backendFrame");
 
-  if(event.source !== frame.contentWindow) return;
-  if(!event.origin.endsWith(".googleusercontent.com") &&
-     event.origin !== "https://script.google.com") return;
+window.addEventListener("message", function(event) {
 
-  if(!event.data || event.data.type !== "RUNNER_VERIFICATION") return;
+  if (
+    event.origin !== "https://script.google.com" &&
+    !event.origin.endsWith(".googleusercontent.com")
+  ) return;
+
+  if (!event.data || event.data.type !== "RUNNER_VERIFICATION") return;
 
   busy = false;
   document.getElementById("verifyBtn").disabled = false;
 
   const data = event.data.data;
 
-  if(!data || !data.success){
+  if (!data || !data.success) {
     document.getElementById("result").style.display = "none";
     showMessage(data ? data.message : "Verification failed.");
     return;
@@ -231,6 +232,9 @@ window.addEventListener("message",function(event){
   showMessage("Runner verified successfully.");
   document.getElementById("result").scrollIntoView({behavior:"smooth"});
 });
+
+
+  
 
 function resetScanner(){
   document.getElementById("result").style.display = "none";
