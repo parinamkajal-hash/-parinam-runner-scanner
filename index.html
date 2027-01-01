@@ -140,18 +140,29 @@ function startScanner(){
     {facingMode:"environment"},
     {fps:10,qrbox:{width:230,height:230}},
     function(decodedText){
-      const id = decodedText.trim();
+  let qrData;
 
-      if(!/^RUN-[A-Z0-9]+$/i.test(id)){
-        showMessage("Invalid Runner QR Code.");
-        return;
-      }
+  try {
+    qrData = JSON.parse(decodedText);
+  } catch(error) {
+    showMessage("Invalid Runner QR Code.");
+    return;
+  }
 
-      document.getElementById("registrationId").value = id;
-      stopScanner();
-      showMessage("QR scanned. Enter registered mobile number.");
-      document.getElementById("mobile").focus();
-    }
+  const id = String(qrData.registrationId || "").trim();
+  const mobile = String(qrData.mobile || "").trim();
+
+  if(!/^RUN-[A-Z0-9]+$/i.test(id) || !/^\d{10}$/.test(mobile)){
+    showMessage("Invalid Runner QR Code.");
+    return;
+  }
+
+  document.getElementById("registrationId").value = id;
+  document.getElementById("mobile").value = mobile;
+
+  stopScanner();
+  showMessage("QR scanned. ID and mobile number loaded.");
+}
   ).then(()=>{
     document.getElementById("startBtn").disabled = true;
     showMessage("Camera started. Scan Runner QR Code.");
