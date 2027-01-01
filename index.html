@@ -1,17 +1,244 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PARINAM PHYSICAL ACADEMY</title>
-  <script>
-    window.location.replace(
-      "https://script.google.com/macros/s/AKfycbwozbEFGOWvdyr08s0B513PqWrh5CF4J8a1zgIcToXkoNTFY8Z8iPUOFgLUXWPHoI9t/exec?page=scanner"
-    );
-  </script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runner QR Scanner | PARINAM PHYSICAL ACADEMY</title>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:18px;background:#101010;color:white;
+  font-family:Arial,sans-serif
+}
+.container{max-width:480px;margin:20px auto}
+.header{text-align:center;margin-bottom:25px}
+.logo{
+  width:65px;height:65px;margin:auto;border-radius:18px;
+  background:#ff7900;display:flex;align-items:center;
+  justify-content:center;font-size:30px
+}
+h1{font-size:22px;margin:15px 0 5px}
+.orange{color:#ff7900}
+.subtitle{color:#999;font-size:13px}
+.card{
+  background:#1b1b1b;border:1px solid #333;
+  border-radius:18px;padding:20px;margin-bottom:18px
+}
+.section-title{font-size:17px;font-weight:bold;margin-bottom:15px}
+#reader{width:100%;overflow:hidden;border-radius:12px;background:#080808}
+button{
+  width:100%;border:0;border-radius:10px;padding:14px;
+  margin-top:12px;background:#ff7900;color:white;
+  font-size:15px;font-weight:bold
+}
+button:disabled{opacity:.5}
+.secondary{background:#303030}
+input{
+  width:100%;padding:14px;margin-top:10px;margin-bottom:14px;
+  background:#101010;color:white;border:1px solid #444;
+  border-radius:9px;font-size:15px
+}
+label{color:#bbb;font-size:13px}
+#message{margin-top:14px;font-size:14px;color:#ffae68;text-align:center}
+#result{display:none}
+.runner-name{font-size:23px;font-weight:bold;color:#ff8a24;margin-bottom:15px}
+.info-row{
+  display:flex;justify-content:space-between;gap:10px;
+  padding:12px 0;border-bottom:1px solid #333;font-size:14px
+}
+.info-row span:first-child{color:#999}
+.info-row span:last-child{text-align:right;font-weight:bold}
+.footer{text-align:center;color:#777;font-size:12px;margin-top:25px}
+.warning{font-size:12px;color:#aaa;line-height:1.6;margin-top:12px}
+</style>
 </head>
+
 <body>
-  <p>Opening Runner Scanner...</p>
+<div class="container">
+
+<div class="header">
+  <div class="logo">🏃</div>
+  <h1>PARINAM <span class="orange">PHYSICAL ACADEMY</span></h1>
+  <div class="subtitle">OFFICIAL RUNNER VERIFICATION SYSTEM</div>
+</div>
+
+<div class="card">
+  <div class="section-title">📷 Scan Runner QR Code</div>
+  <div id="reader"></div>
+  <button id="startBtn" onclick="startScanner()">START CAMERA SCANNER</button>
+  <button class="secondary" onclick="stopScanner()">STOP SCANNER</button>
+  <div id="message">Camera scanner is ready.</div>
+  <p class="warning">Open this website in Chrome and allow camera permission.</p>
+</div>
+
+<div class="card">
+  <div class="section-title">🔎 Manual Verification</div>
+
+  <label>Admin PIN</label>
+  <input id="adminPin" type="password" inputmode="numeric"
+    maxlength="6" placeholder="Enter 6-digit Admin PIN">
+
+  <label>Registration ID</label>
+  <input id="registrationId" placeholder="RUN-XXXXXXXX">
+
+  <label>Registered Mobile Number</label>
+  <input id="mobile" type="tel" inputmode="numeric"
+    maxlength="10" placeholder="Enter registered mobile number">
+
+  <button id="verifyBtn" onclick="verifyRunner()">VERIFY RUNNER</button>
+</div>
+
+<div class="card" id="result">
+  <div class="section-title">✅ Runner Details</div>
+  <div class="runner-name" id="runnerName"></div>
+  <div class="info-row"><span>Registration ID</span><span id="runnerId"></span></div>
+  <div class="info-row"><span>Age</span><span id="runnerAge"></span></div>
+  <div class="info-row"><span>Gender</span><span id="runnerGender"></span></div>
+  <div class="info-row"><span>Category</span><span id="runnerCategory"></span></div>
+  <div class="info-row"><span>Payment Status</span><span id="paymentStatus"></span></div>
+  <button class="secondary" onclick="resetScanner()">SCAN NEXT RUNNER</button>
+</div>
+
+<div class="footer">© 2027 PARINAM PHYSICAL ACADEMY</div>
+</div>
+
+<!-- Hidden frame and POST form for Apps Script -->
+<iframe name="backendFrame" id="backendFrame" style="display:none"></iframe>
+
+<form id="backendForm"
+  method="POST"
+  target="backendFrame"
+  action="https://script.google.com/macros/s/AKfycbwozbEFGOWvdyr08s0B513PqWrh5CF4J8a1zgIcToXkoNTFY8Z8iPUOFgLUXWPHoI9t/exec"
+  style="display:none">
+
+  <input name="registrationId" id="postId">
+  <input name="mobile" id="postMobile">
+  <input name="adminPin" id="postPin">
+</form>
+
+<script>
+let scanner = null;
+let busy = false;
+
+function showMessage(message){
+  document.getElementById("message").textContent = message;
+}
+
+function startScanner(){
+  if(typeof Html5Qrcode === "undefined"){
+    showMessage("Scanner library failed to load. Check internet.");
+    return;
+  }
+
+  if(!scanner) scanner = new Html5Qrcode("reader");
+
+  scanner.start(
+    {facingMode:"environment"},
+    {fps:10,qrbox:{width:230,height:230}},
+    function(decodedText){
+      const id = decodedText.trim();
+
+      if(!/^RUN-[A-Z0-9]+$/i.test(id)){
+        showMessage("Invalid Runner QR Code.");
+        return;
+      }
+
+      document.getElementById("registrationId").value = id;
+      stopScanner();
+      showMessage("QR scanned. Enter registered mobile number.");
+      document.getElementById("mobile").focus();
+    }
+  ).then(()=>{
+    document.getElementById("startBtn").disabled = true;
+    showMessage("Camera started. Scan Runner QR Code.");
+  }).catch(error=>{
+    showMessage("Camera Error: " + String(error));
+  });
+}
+
+function stopScanner(){
+  if(scanner && scanner.isScanning){
+    scanner.stop().then(()=>{
+      document.getElementById("startBtn").disabled = false;
+    }).catch(()=>{});
+  }
+}
+
+function verifyRunner(){
+  if(busy) return;
+
+  const id = document.getElementById("registrationId").value.trim();
+  const mobile = document.getElementById("mobile").value.trim();
+  const pin = document.getElementById("adminPin").value.trim();
+
+  if(!/^RUN-[A-Z0-9]+$/i.test(id)){
+    showMessage("Enter a valid Registration ID.");
+    return;
+  }
+  if(!/^\d{10}$/.test(mobile)){
+    showMessage("Enter a valid 10-digit mobile number.");
+    return;
+  }
+  if(!/^\d{6}$/.test(pin)){
+    showMessage("Enter your 6-digit Admin PIN.");
+    return;
+  }
+
+  busy = true;
+  document.getElementById("verifyBtn").disabled = true;
+  document.getElementById("result").style.display = "none";
+  showMessage("Verifying runner...");
+
+  document.getElementById("postId").value = id;
+  document.getElementById("postMobile").value = mobile;
+  document.getElementById("postPin").value = pin;
+
+  document.getElementById("backendForm").submit();
+}
+
+window.addEventListener("message",function(event){
+  const frame = document.getElementById("backendFrame");
+
+  if(event.source !== frame.contentWindow) return;
+  if(!event.origin.endsWith(".googleusercontent.com") &&
+     event.origin !== "https://script.google.com") return;
+
+  if(!event.data || event.data.type !== "RUNNER_VERIFICATION") return;
+
+  busy = false;
+  document.getElementById("verifyBtn").disabled = false;
+
+  const data = event.data.data;
+
+  if(!data || !data.success){
+    document.getElementById("result").style.display = "none";
+    showMessage(data ? data.message : "Verification failed.");
+    return;
+  }
+
+  document.getElementById("runnerName").textContent = data.runnerName || "";
+  document.getElementById("runnerId").textContent = data.registrationId || "";
+  document.getElementById("runnerAge").textContent = data.age || "";
+  document.getElementById("runnerGender").textContent = data.gender || "";
+  document.getElementById("runnerCategory").textContent = data.category || "";
+  document.getElementById("paymentStatus").textContent = data.paymentStatus || "";
+
+  document.getElementById("result").style.display = "block";
+  showMessage("Runner verified successfully.");
+  document.getElementById("result").scrollIntoView({behavior:"smooth"});
+});
+
+function resetScanner(){
+  document.getElementById("result").style.display = "none";
+  document.getElementById("registrationId").value = "";
+  document.getElementById("mobile").value = "";
+  document.getElementById("adminPin").value = "";
+  showMessage("Ready for next runner.");
+}
+</script>
 </body>
 </html>
